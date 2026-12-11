@@ -3,6 +3,8 @@
 *.tmp
 **/node_modules/**
 **/dist/**
+/output/
+/.output-stage/
 .env
 **/audio
 **analysis**
@@ -10,3 +12,4 @@ run.test.sh
 run.prod.sh
 **test**.sh
 scripts/docker-compose.yml
+.workbuddy-ai/

@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "cross-env MODE=development pnpm -r --parallel dev",
     "build": "pnpm -r build",
+    "package": "node scripts/package.mjs",
+    "start:output": "cross-env NODE_ENV=production node output/dist/server.js",
     "test": "pnpm -r test",
     "start": "cross-env MODE=production pnpm --filter @easy-voice/backend start"
   },

@@ -3,7 +3,6 @@ import { createWriteStream, WriteStream } from 'node:fs'
 import { WebSocket } from 'ws'
 import { parse, resolve } from 'path'
 import { access, writeFile } from 'node:fs/promises'
-import { HttpsProxyAgent } from 'https-proxy-agent'
 import {
   adjustClockSkew,
   CHROMIUM_MAJOR_VERSION,
@@ -40,7 +39,6 @@ type configure = {
   wordBoundary?: boolean
   sentenceBoundary?: boolean
   saveSubtitles?: boolean
-  proxy?: string
   rate?: string
   pitch?: string
   volume?: string
@@ -54,7 +52,6 @@ class EdgeTTS {
   private wordBoundary: boolean
   private sentenceBoundary: boolean
   private saveSubtitles: boolean
-  private proxy: string
   private rate: string
   private pitch: string
   private volume: string
@@ -67,7 +64,6 @@ class EdgeTTS {
     wordBoundary = true,
     sentenceBoundary = false,
     saveSubtitles = false,
-    proxy,
     rate = 'default',
     pitch = 'default',
     volume = 'default',
@@ -79,7 +75,6 @@ class EdgeTTS {
     this.saveSubtitles = saveSubtitles
     this.wordBoundary = wordBoundary
     this.sentenceBoundary = sentenceBoundary
-    this.proxy = proxy ?? ''
     this.rate = rate
     this.pitch = pitch
     this.volume = volume
@@ -116,7 +111,6 @@ class EdgeTTS {
           'Cache-Control': 'no-cache',
           Cookie: `muid=${generateMuid()};`,
         },
-        agent: this.proxy ? new HttpsProxyAgent(this.proxy) : undefined,
       }
     )
 

@@ -1,6 +1,6 @@
 import path from 'path'
 import fs from 'fs/promises'
-import ffmpeg from 'fluent-ffmpeg'
+import { spawn } from 'child_process'
 import { logger } from '../utils/logger'
 import {
   cuesToSrt,
@@ -60,6 +60,40 @@ export async function buildSrtFromSegments(
   return { durationMs: merged.durationMs, cues: merged.cues.length }
 }
 
+/** Override when ffmpeg is not on PATH (e.g. a bundled binary). */
+const FFMPEG_BIN = process.env.FFMPEG_PATH || 'ffmpeg'
+
+/**
+ * Run ffmpeg once and wait for it. Replaces fluent-ffmpeg, which was only used for the
+ * concat call below but shipped a 12 MB `coverage/` directory and is deprecated upstream.
+ */
+function runFfmpeg(args: string[], timeoutMs = 10 * 60 * 1000): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const child = spawn(FFMPEG_BIN, args, { windowsHide: true })
+    let stderr = ''
+    const timer = setTimeout(() => {
+      child.kill('SIGKILL')
+      reject(new Error(`ffmpeg timed out after ${timeoutMs}ms`))
+    }, timeoutMs)
+    child.stderr?.on('data', (chunk) => {
+      if (stderr.length < 16_000) stderr += String(chunk)
+    })
+    child.on('error', (err: NodeJS.ErrnoException) => {
+      clearTimeout(timer)
+      reject(
+        err.code === 'ENOENT'
+          ? new Error(`ffmpeg not found (looked for "${FFMPEG_BIN}"); install ffmpeg or set FFMPEG_PATH`)
+          : err
+      )
+    })
+    child.on('close', (code) => {
+      clearTimeout(timer)
+      if (code === 0) return resolve()
+      reject(new Error(`Concat failed: ffmpeg exited with ${code}: ${stderr.trim().slice(-600)}`))
+    })
+  })
+}
+
 /** Concatenate MP3 files in the given order (stream copy). */
 export async function concatAudioFiles(
   files: string[],
@@ -72,17 +106,21 @@ export async function concatAudioFiles(
     listPath,
     files.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join('\n')
   )
-  await new Promise<void>((resolve, reject) => {
-    ffmpeg()
-      .input(listPath)
-      .inputFormat('concat')
-      .inputOption('-safe', '0')
-      .audioCodec('copy')
-      .output(outputFile)
-      .on('end', () => resolve())
-      .on('error', (err) => reject(new Error(`Concat failed: ${err.message}`)))
-      .run()
-  })
+  await runFfmpeg([
+    '-hide_banner',
+    '-loglevel',
+    'error',
+    '-f',
+    'concat',
+    '-safe',
+    '0',
+    '-i',
+    listPath,
+    '-c',
+    'copy',
+    '-y',
+    outputFile,
+  ])
 }
 
 export async function removeDirQuiet(dir: string): Promise<void> {
